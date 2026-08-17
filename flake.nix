@@ -14,9 +14,11 @@
             url = "github:nix-community/home-manager/release-26.05";
             inputs.nixpkgs.follows = "nixpkgs";
         };
+
+        niri.url = "github:sodiboo/niri-flake";
     };
 
-    outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nixvim-config, ... }:
+    outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nixvim-config, niri, ... }:
     let
         system = "x86_64-linux";
 
@@ -27,7 +29,7 @@
         homeConfigurations."shiloh" = home-manager.lib.homeManagerConfiguration {
             inherit pkgs;
             extraSpecialArgs = {
-                inherit pkgs-unstable nixvim-config;
+                inherit pkgs-unstable nixvim-config niri;
             };
             modules = [ ./home.nix ];
         };
