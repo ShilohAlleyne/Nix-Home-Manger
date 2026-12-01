@@ -218,13 +218,13 @@ in
             "github.com" = {                      # work
                 hostname       = "github.com";
                 user           = "git";
-                identityFile   = "~/.ssh/id_ed25519_work";
+                identityFile   = "~/.ssh/id_ed25519";      # was id_ed25519_work
                 identitiesOnly = true;
             };
             "github.com-personal" = {             # ShilohAlleyne
                 hostname       = "github.com";
                 user           = "git";
-                identityFile   = "~/.ssh/id_ed25519_personal";
+                identityFile   = "~/.ssh/personal";        # was id_ed25519_personal
                 identitiesOnly = true;
             };
         };
@@ -257,7 +257,7 @@ in
 
             modules-left   = [ "niri/workspaces" "niri/window" ];
             modules-center = [ "clock" ];
-            modules-right  = [ "tray" "wireplumber" "bluetooth" "network" "battery" "custom/power" ];
+            modules-right  = [ "tray" "group/brightness" "group/volume" "bluetooth" "network" "battery" "custom/power" ];
 
             "niri/window".max-length = 60;
             clock = {
@@ -268,8 +268,48 @@ in
                 format       = "{icon} {volume}%";
                 format-muted = "󰝟 muted";
                 format-icons = [ "󰕿" "󰖀" "󰕾" ];
-                on-click       = "pavucontrol";
-                on-click-right = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+                # Left-click opens the slider (see group/volume below)
+                on-click-right  = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+                on-click-middle = "pavucontrol";
+                tooltip-format  = "{node_name}: {volume}%  (right-click: mute, middle-click: mixer)";
+            };
+            "pulseaudio/slider" = {
+                min         = 0;
+                max         = 100;
+                orientation = "horizontal";
+            };
+
+            # Each icon hides its slider until clicked; click again to tuck it away
+            "group/brightness" = {
+                orientation = "inherit";
+                drawer = {
+                    click-to-reveal     = true;
+                    transition-duration = 200;
+                    children-class      = "slider-drawer";
+                };
+                modules = [ "backlight" "backlight/slider" ];
+            };
+            "group/volume" = {
+                orientation = "inherit";
+                drawer = {
+                    click-to-reveal     = true;
+                    transition-duration = 200;
+                    children-class      = "slider-drawer";
+                };
+                modules = [ "wireplumber" "pulseaudio/slider" ];
+            };
+            # Screen brightness: icon (scroll to adjust) plus a draggable slider
+            backlight = {
+                format         = "{icon}";
+                format-icons   = [ "󰃞" "󰃟" "󰃠" ];
+                tooltip-format = "Brightness {percent}%";
+                on-scroll-up   = "brightnessctl set 5%+";
+                on-scroll-down = "brightnessctl set 5%-";
+            };
+            "backlight/slider" = {
+                min         = 5;     # never fully black
+                max         = 100;
+                orientation = "horizontal";
             };
             bluetooth = {
                 format               = "󰂯";
@@ -329,6 +369,63 @@ in
             #clock  { color: ${c.strong}; font-weight: bold; }
             #clock, #wireplumber, #bluetooth, #network, #battery { padding: 0 10px; }
             #bluetooth.off { color: ${c.faded}; }
+
+            /* Sliders (brightness and volume): hidden in a drawer until the
+               icon is clicked; a thin bar with an orange fill and no knob */
+            #backlight { padding: 0 6px 0 10px; }
+            #backlight-slider,
+            #pulseaudio-slider { padding: 0 10px 0 2px; }
+
+            #backlight-slider slider,
+            #pulseaudio-slider slider,
+            #backlight-slider slider:hover,
+            #pulseaudio-slider slider:hover,
+            #backlight-slider slider:active,
+            #pulseaudio-slider slider:active {
+                min-height: 0;
+                min-width: 0;
+                opacity: 0;
+                background: none;
+                border: none;
+                box-shadow: none;
+            }
+            #backlight-slider scale,
+            #pulseaudio-slider scale,
+            #backlight-slider scale:focus,
+            #pulseaudio-slider scale:focus,
+            #backlight-slider scale:focus-visible,
+            #pulseaudio-slider scale:focus-visible {
+                outline: none;
+                box-shadow: none;
+            }
+            #backlight-slider trough,
+            #pulseaudio-slider trough {
+                min-height: 3px;
+                min-width: 80px;
+                border-radius: 2px;
+                background: ${c.subtle};
+                transition: min-height 120ms ease, background 120ms ease;
+            }
+            #backlight-slider highlight,
+            #pulseaudio-slider highlight {
+                min-height: 3px;
+                min-width: 3px;
+                border-radius: 2px;
+                background: ${c.salient};
+                transition: min-height 120ms ease, background 120ms ease;
+            }
+            #backlight-slider:hover trough,
+            #pulseaudio-slider:hover trough {
+                min-height: 5px;
+                background: ${c.highlight};
+                box-shadow: inset 0 0 0 1px ${c.subtle};
+            }
+            #backlight-slider:hover highlight,
+            #pulseaudio-slider:hover highlight { min-height: 5px; }
+            #backlight-slider trough:active highlight,
+            #pulseaudio-slider trough:active highlight {
+                background: ${c.popout};
+            }
             #custom-power { padding: 0 14px 0 10px; color: ${c.salient}; }
             #custom-power:hover { background: ${c.highlight}; }
             #wireplumber.muted, #network.disconnected { color: ${c.faded}; }
@@ -564,6 +661,7 @@ in
             "Mod+Shift+F".action.fullscreen-window                    = [ ];
             "Mod+M".action.maximize-window-to-edges                   = [ ];   # true maximize, no gaps (toggle)
             "Mod+C".action.center-column                              = [ ];
+            "Mod+Shift+C".action.center-visible-columns                = [ ];   # line up the windows on screen
             "Mod+R".action.switch-preset-column-width                 = [ ];
             "Mod+Minus".action.set-column-width                       = "-10%";
             "Mod+Equal".action.set-column-width                       = "+10%";
@@ -577,10 +675,10 @@ in
             "Mod+K".action.focus-window-or-workspace-up               = [ ];
 
             # Move
-            "Mod+Ctrl+H".action.move-column-left                      = [ ];
-            "Mod+Ctrl+L".action.move-column-right                     = [ ];
-            "Mod+Ctrl+J".action.move-window-down-or-to-workspace-down = [ ];
-            "Mod+Ctrl+K".action.move-window-up-or-to-workspace-up     = [ ];
+            "Mod+Shift+H".action.move-column-left                      = [ ];
+            "Mod+Shift+L".action.move-column-right                     = [ ];
+            "Mod+Shift+J".action.move-window-down-or-to-workspace-down = [ ];
+            "Mod+Shift+K".action.move-window-up-or-to-workspace-up     = [ ];
 
             # Workspaces
             "Mod+1".action.focus-workspace                            = 1;
@@ -588,11 +686,11 @@ in
             "Mod+3".action.focus-workspace                            = 3;
             "Mod+4".action.focus-workspace                            = 4;
             "Mod+5".action.focus-workspace                            = 5;
-            "Mod+Ctrl+1".action.move-column-to-workspace              = 1;
-            "Mod+Ctrl+2".action.move-column-to-workspace              = 2;
-            "Mod+Ctrl+3".action.move-column-to-workspace              = 3;
-            "Mod+Ctrl+4".action.move-column-to-workspace              = 4;
-            "Mod+Ctrl+5".action.move-column-to-workspace              = 5;
+            "Mod+Shift+1".action.move-column-to-workspace              = 1;
+            "Mod+Shift+2".action.move-column-to-workspace              = 2;
+            "Mod+Shift+3".action.move-column-to-workspace              = 3;
+            "Mod+Shift+4".action.move-column-to-workspace              = 4;
+            "Mod+Shift+5".action.move-column-to-workspace              = 5;
             "Mod+O".action.toggle-overview                            = [ ];
 
             # System
